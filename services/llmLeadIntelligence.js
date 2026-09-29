@@ -75,6 +75,7 @@ export const requestLlmLeadIntelligence = async (lead) => {
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const startedAt = Date.now();
   try {
     const response = await fetch(GEMINI_CHAT_COMPLETIONS_URL, {
       method: "POST",
@@ -87,7 +88,23 @@ export const requestLlmLeadIntelligence = async (lead) => {
         messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify(input) }],
       }),
     });
-    if (!response.ok) throw new Error(`LLM provider returned HTTP ${response.status}`);
+    if (!response.ok) {
+      let providerErrorBody = "<unable to read provider response body>";
+      try {
+        providerErrorBody = (await response.text()).slice(0, 2000);
+      } catch {
+        // Preserve the original provider status error when the body cannot be read.
+      }
+      console.error("LLM provider error", {
+        provider: "gemini",
+        status: response.status,
+        statusText: response.statusText,
+        model,
+        durationMs: Date.now() - startedAt,
+        body: providerErrorBody,
+      });
+      throw new Error(`LLM provider returned HTTP ${response.status}`);
+    }
     return { value: extractJson(await response.json()), model };
   } finally {
     clearTimeout(timer);
