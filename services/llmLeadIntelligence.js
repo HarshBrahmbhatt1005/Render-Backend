@@ -1,5 +1,7 @@
 const DEFAULT_MODEL = "gemini-3.7-flash";
 const DEFAULT_TIMEOUT_MS = 20000;
+const MAX_ATTEMPTS = 3;
+const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 const GEMINI_CHAT_COMPLETIONS_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 
 const toIsoDate = (value) => {
@@ -73,40 +75,47 @@ export const requestLlmLeadIntelligence = async (lead) => {
     "Reasoning must cite the actual lead fields or call evidence that supports the score, priority, and action.",
   ].join(" ");
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const startedAt = Date.now();
-  try {
-    const response = await fetch(GEMINI_CHAT_COMPLETIONS_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model,
-        temperature: 0.1,
-        response_format: { type: "json_object" },
-        messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify(input) }],
-      }),
-    });
-    if (!response.ok) {
-      let providerErrorBody = "<unable to read provider response body>";
-      try {
-        providerErrorBody = (await response.text()).slice(0, 2000);
-      } catch {
-        // Preserve the original provider status error when the body cannot be read.
-      }
-      console.error("LLM provider error", {
-        provider: "gemini",
-        status: response.status,
-        statusText: response.statusText,
-        model,
-        durationMs: Date.now() - startedAt,
-        body: providerErrorBody,
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const startedAt = Date.now();
+    try {
+      const response = await fetch(GEMINI_CHAT_COMPLETIONS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          response_format: { type: "json_object" },
+          messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify(input) }],
+        }),
       });
-      throw new Error(`LLM provider returned HTTP ${response.status}`);
+      if (!response.ok) {
+        let providerErrorBody = "<unable to read provider response body>";
+        try {
+          providerErrorBody = (await response.text()).slice(0, 2000);
+        } catch {
+          // Preserve the original provider status error when the body cannot be read.
+        }
+        console.error("LLM provider error", {
+          provider: "gemini",
+          status: response.status,
+          statusText: response.statusText,
+          model,
+          attempt,
+          durationMs: Date.now() - startedAt,
+          body: providerErrorBody,
+        });
+        if (RETRYABLE_STATUSES.has(response.status) && attempt < MAX_ATTEMPTS) {
+          await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** (attempt - 1)));
+          continue;
+        }
+        throw new Error(`LLM provider returned HTTP ${response.status}`);
+      }
+      return { value: extractJson(await response.json()), model };
+    } finally {
+      clearTimeout(timer);
     }
-    return { value: extractJson(await response.json()), model };
-  } finally {
-    clearTimeout(timer);
   }
 };

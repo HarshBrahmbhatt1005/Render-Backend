@@ -62,6 +62,24 @@ const mockGeminiResponse = (content) => {
   };
 };
 
+const createProviderErrorResponse = (status, body = "temporary provider error") => ({
+  ok: false,
+  status,
+  statusText: `Status ${status}`,
+  text: async () => body,
+});
+
+const mockGeminiResponses = (responses) => {
+  let requestCount = 0;
+  globalThis.fetch = async (url, options) => {
+    requestCount += 1;
+    mockGeminiResponses.lastRequest = { url, options };
+    mockGeminiResponses.requestCount = requestCount;
+    const response = responses[Math.min(requestCount - 1, responses.length - 1)];
+    return typeof response === "function" ? response(requestCount) : response;
+  };
+};
+
 test("buildSanitizedLeadIntelligenceInput excludes personal fields and sorts calls chronologically", () => {
   const input = buildSanitizedLeadIntelligenceInput(
     createLead({
@@ -100,6 +118,131 @@ test("requestLlmLeadIntelligence sends a sanitized chronological payload to Gemi
   assert.equal(payload.lead.customerName, undefined);
   assert.equal(payload.lead.customerNumber, undefined);
   assert.deepEqual(payload.calls.map((call) => call.status), ["First", "Second"]);
+});
+
+test("successful Gemini response does not retry", async () => {
+  process.env.GEMINI_API_KEY = "test-gemini-key";
+  mockGeminiResponse(JSON.stringify({ ok: true }));
+
+  await requestLlmLeadIntelligence(createLead());
+
+  assert.equal(mockGeminiResponse.lastRequest.options.method, "POST");
+});
+
+test("transient provider failures retry and succeed with Gemini", async () => {
+  process.env.GEMINI_API_KEY = "test-gemini-key";
+
+  for (const status of [429, 500, 502, 503, 504]) {
+    mockGeminiResponses([
+      createProviderErrorResponse(status),
+      {
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: JSON.stringify({ ok: true }) } }] }),
+      },
+    ]);
+
+    const response = await requestLlmLeadIntelligence(createLead());
+    assert.deepEqual(response, { value: { ok: true }, model: "gemini-3.7-flash" });
+    assert.equal(mockGeminiResponses.requestCount, 2);
+  }
+});
+
+test("two transient failures retry twice before Gemini succeeds", async () => {
+  process.env.GEMINI_API_KEY = "test-gemini-key";
+  mockGeminiResponses([
+    createProviderErrorResponse(503),
+    createProviderErrorResponse(503),
+    {
+      ok: true,
+      status: 200,
+      json: async () => ({ choices: [{ message: { content: JSON.stringify({ ok: true }) } }] }),
+    },
+  ]);
+
+  const response = await requestLlmLeadIntelligence(createLead());
+
+  assert.deepEqual(response, { value: { ok: true }, model: "gemini-3.7-flash" });
+  assert.equal(mockGeminiResponses.requestCount, 3);
+});
+
+test("retry success reports Gemini as the provider without fallback", async () => {
+  process.env.GEMINI_API_KEY = "test-gemini-key";
+  const validLlmResponse = {
+    ok: true,
+    status: 200,
+    json: async () => ({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              leadScore: 45,
+              priority: "COLD",
+              interestLevel: "Considering",
+              shouldCallAgain: true,
+              nextBestAction: "Review Required",
+              suggestedFollowUpDate: null,
+              summary: "Retry succeeded",
+              reasoning: "The provider recovered on retry.",
+              confidence: 80,
+            }),
+          },
+        },
+      ],
+    }),
+  };
+  mockGeminiResponses([createProviderErrorResponse(503), validLlmResponse]);
+
+  const result = await analyzeLeadWithLlm(createLead());
+
+  assert.equal(result.providerUsed, "gemini");
+  assert.equal(result.fallback, false);
+  assert.equal(mockGeminiResponses.requestCount, 2);
+});
+
+test("all transient attempts fail and orchestrator returns deterministic fallback", async () => {
+  process.env.GEMINI_API_KEY = "test-gemini-key";
+  mockGeminiResponses([
+    createProviderErrorResponse(503),
+    createProviderErrorResponse(503),
+    createProviderErrorResponse(503),
+  ]);
+
+  const result = await analyzeLeadWithLlm(createLead({ calls: [{ status: "Interested" }] }));
+
+  assert.equal(result.providerUsed, "deterministic");
+  assert.equal(result.fallback, true);
+  assert.equal(mockGeminiResponses.requestCount, 3);
+});
+
+test("non-transient provider errors do not retry", async () => {
+  process.env.GEMINI_API_KEY = "test-gemini-key";
+
+  for (const status of [400, 401]) {
+    mockGeminiResponses([createProviderErrorResponse(status)]);
+
+    await assert.rejects(() => requestLlmLeadIntelligence(createLead()), new RegExp(`HTTP ${status}`));
+    assert.equal(mockGeminiResponses.requestCount, 1);
+  }
+});
+
+test("provider diagnostics do not expose credentials or customer data", async () => {
+  process.env.GEMINI_API_KEY = "test-gemini-key";
+  const originalConsoleError = console.error;
+  const logged = [];
+  console.error = (...args) => logged.push(args);
+  mockGeminiResponses([createProviderErrorResponse(503, "temporary provider error")]);
+
+  try {
+    await assert.rejects(() => requestLlmLeadIntelligence(createLead()), /HTTP 503/);
+  } finally {
+    console.error = originalConsoleError;
+  }
+
+  const diagnosticText = JSON.stringify(logged);
+  assert.equal(diagnosticText.includes("test-gemini-key"), false);
+  assert.equal(diagnosticText.includes("Alice Example"), false);
+  assert.equal(diagnosticText.includes("+15551234567"), false);
 });
 
 test("missing GEMINI_API_KEY falls back to deterministic analysis", async () => {
