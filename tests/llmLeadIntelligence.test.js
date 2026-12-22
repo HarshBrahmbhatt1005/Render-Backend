@@ -107,13 +107,14 @@ test("requestLlmLeadIntelligence sends a sanitized chronological payload to Gemi
   });
 
   const response = await requestLlmLeadIntelligence(lead);
-  assert.deepEqual(response, { value: { ok: true }, model: "gemini-3.7-flash" });
+  assert.deepEqual(response, { value: { ok: true }, model: "gemini-3.8-flash" });
 
   const { url, options } = mockGeminiResponse.lastRequest;
   assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
   assert.equal(options.headers.Authorization, "Bearer test-gemini-key");
 
   const body = JSON.parse(options.body);
+  assert.equal(body.temperature, undefined);
   const payload = JSON.parse(body.messages[1].content);
   assert.equal(payload.lead.customerName, undefined);
   assert.equal(payload.lead.customerNumber, undefined);
@@ -143,7 +144,7 @@ test("transient provider failures retry and succeed with Gemini", async () => {
     ]);
 
     const response = await requestLlmLeadIntelligence(createLead());
-    assert.deepEqual(response, { value: { ok: true }, model: "gemini-3.7-flash" });
+    assert.deepEqual(response, { value: { ok: true }, model: "gemini-3.8-flash" });
     assert.equal(mockGeminiResponses.requestCount, 2);
   }
 });
@@ -162,7 +163,7 @@ test("two transient failures retry twice before Gemini succeeds", async () => {
 
   const response = await requestLlmLeadIntelligence(createLead());
 
-  assert.deepEqual(response, { value: { ok: true }, model: "gemini-3.7-flash" });
+  assert.deepEqual(response, { value: { ok: true }, model: "gemini-3.8-flash" });
   assert.equal(mockGeminiResponses.requestCount, 3);
 });
 

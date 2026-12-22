@@ -1,5 +1,7 @@
 ﻿import mongoose from "mongoose";
 
+import { SALES_PERSON_NAMES } from "../utils/salesPersons.js";
+
 const applicationSchema = new mongoose.Schema(
   {
     code: String,
@@ -45,7 +47,11 @@ const applicationSchema = new mongoose.Schema(
         amount: Number,
       },
     ],
-    sales: String,
+    sales: {
+      type: String,
+      enum: SALES_PERSON_NAMES,
+      default: "",
+    },
     ref: String,
     sourceChannel: String,
     otherSourceChannel: String,
@@ -195,7 +201,3 @@ const applicationSchema = new mongoose.Schema(
 );
 
 export default mongoose.model("Application", applicationSchema);
-
-
-
-
