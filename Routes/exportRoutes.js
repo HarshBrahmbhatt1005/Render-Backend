@@ -446,6 +446,7 @@ import Application from "../models/Application.js";
 import exportToExcel from "../ExportToExcel.js";
 import { generateMonthWiseExcel } from "../utils/MonthlyReportGenerator.js";
 import dotenv from "dotenv";
+import { getSalesPersonPassword } from "../utils/salesPersonPasswords.js";
 
 dotenv.config();
 
@@ -466,8 +467,7 @@ router.get("/excel", async (req, res) => {
     let expectedPass = process.env.DOWNLOAD_PASSWORD;
 
     if (ref && ref !== "All") {
-      const refKey = ref.toUpperCase().replace(/ /g, "_") + "_PASSWORD";
-      const refPass = process.env[refKey];
+      const { password: refPass } = getSalesPersonPassword(ref);
       if (!refPass) {
         return res.status(404).json({ error: `No password configured for "${ref}". Please contact administrator.` });
       }
@@ -517,8 +517,7 @@ router.get("/monthly", async (req, res) => {
     let expectedPass = process.env.DOWNLOAD_PASSWORD;
 
     if (ref && ref !== "All") {
-      const refKey = ref.toUpperCase().replace(/ /g, "_") + "_PASSWORD";
-      const refPass = process.env[refKey];
+      const { password: refPass } = getSalesPersonPassword(ref);
       if (!refPass) {
         return res.status(404).json({ error: `No password configured for "${ref}". Please contact administrator.` });
       }

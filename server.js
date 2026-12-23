@@ -16,6 +16,7 @@ import monthlyExportRoutes from "./Routes/monthlyExportRoutes.js";
 import realEstateLeadRoutes from "./Routes/realEstateLeadRoutes.js";
 import leadUserRoutes from "./Routes/leadUserRoutes.js";
 import visitRoutes from "./Routes/visitRoutes.js";
+import { getSalesPersonPassword } from "./utils/salesPersonPasswords.js";
 
 dotenv.config();
 
@@ -38,7 +39,6 @@ app.use(
 // ✅ Body parser (50mb limit for base64 Excel uploads)
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
-
 
 // ===========================
 // 🔹 Rate Limiters
@@ -653,12 +653,7 @@ app.post("/api/verify-edit", (req, res) => {
     return res.status(400).json({ error: "Missing required fields" });
   }
 
-  const envKey = `${(sales || "")
-    .replace(/\s+/g, "_")
-    .replace(/[^\w_]/g, "")
-    .toUpperCase()}_PASSWORD`;
-
-  const expected = process.env[envKey];
+  const { password: expected } = getSalesPersonPassword(sales);
 
   if (!expected) {
     return res

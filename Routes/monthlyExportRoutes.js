@@ -1,6 +1,7 @@
 import express from "express";
 import Application from "../models/Application.js";
 import ExcelJS from "exceljs";
+import { getSalesPersonPassword } from "../utils/salesPersonPasswords.js";
 
 const router = express.Router();
 
@@ -109,15 +110,10 @@ router.get("/monthly-excel", async (req, res) => {
 
     if (sales && sales.trim() !== "") {
       // Specific sales person - verify their password
-      const envKey = `${(sales || "")
-        .replace(/\s+/g, "_")
-        .replace(/[^\w_]/g, "")
-        .toUpperCase()}_PASSWORD`;
+      const result = getSalesPersonPassword(sales);
+      expectedPassword = result.password;
 
-      expectedPassword = process.env[envKey];
-
-      console.log("Looking for env key:", envKey);
-      console.log("Password found in env:", !!expectedPassword);
+      console.log("Sales password configured:", !!expectedPassword);
 
       if (!expectedPassword) {
         return res.status(404).json({ 

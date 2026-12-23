@@ -179,7 +179,6 @@ router.post("/import/excel", async (req, res) => {
   try {
     // Decode base64 buffer back to binary buffer
     const buffer = Buffer.from(fileBuffer, "base64");
-
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(buffer);
     const sheet = workbook.worksheets[0];
