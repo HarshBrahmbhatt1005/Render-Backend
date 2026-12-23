@@ -12,6 +12,8 @@ import {
   normalizeLeadModules,
   toSafeLeadUser,
   verifyLeadUserRequest,
+  setLeadUserSessionCookie,
+  clearLeadUserSessionCookie,
 } from "../utils/leadPermissions.js";
 
 const router = express.Router();
@@ -47,6 +49,8 @@ router.post("/login", loginLimiter, async (req, res) => {
       return res.status(401).json({ success: false, message: "Invalid username or password." });
     }
 
+    setLeadUserSessionCookie(res, user);
+
     return res.json({
       success: true,
       user: toSafeLeadUser(user),
@@ -56,6 +60,29 @@ router.post("/login", loginLimiter, async (req, res) => {
     console.error("❌ Lead user login error:", err);
     return res.status(500).json({ success: false, message: "Login failed. Please try again." });
   }
+});
+
+// ===========================
+// GET /api/lead-users/me
+// POST /api/lead-users/logout
+// ===========================
+router.get("/me", async (req, res) => {
+  try {
+    const { user, errorStatus, errorMessage } = await verifyLeadUserRequest(req);
+    if (!user) {
+      return res.status(errorStatus).json({ success: false, message: errorMessage });
+    }
+
+    return res.json({ success: true, user: toSafeLeadUser(user) });
+  } catch (err) {
+    console.error("❌ Lead user session error:", err);
+    return res.status(500).json({ success: false, message: "Failed to verify session." });
+  }
+});
+
+router.post("/logout", (req, res) => {
+  clearLeadUserSessionCookie(res);
+  return res.json({ success: true });
 });
 
 // ===========================

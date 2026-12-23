@@ -1,4 +1,20 @@
 .env
 .env.*
 !.env.example
+
+# Secrets and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local dependencies and build output
 node_modules/
+dist/
+build/
+
+# Logs and runtime files
+*.log
+logs/
+.npm/
+.cache/

@@ -80,14 +80,6 @@ router.get("/monthly-excel", async (req, res) => {
       month = month.replace(/[^\d-]/g, ''); // Keep only digits and hyphens
     }
 
-    // Enhanced logging for debugging
-    console.log("=== MONTHLY EXCEL REQUEST ===");
-    console.log("Raw query params:", req.query);
-    console.log("Sanitized month:", month);
-    console.log("Sales:", sales);
-    console.log("Password provided:", !!password);
-    console.log("============================");
-
     // Validate month format
     if (!month) {
       return res.status(400).json({ 
