@@ -28,7 +28,7 @@ dotenv.config({
   override: false,
 });
 
-const renderSecretPath = "/etc/secrets/Passwords";
+const renderSecretPath = "/etc/secrets/passwords";
 const renderSecretFileMounted = fs.existsSync(renderSecretPath);
 if (renderSecretFileMounted) {
   const secretResult = dotenv.config({
