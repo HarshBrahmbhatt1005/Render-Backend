@@ -1,4 +1,4 @@
-const DEFAULT_MODEL = "gemini-3.7-flash";
+const DEFAULT_MODEL = "gemini-3.8-flash";
 const DEFAULT_TIMEOUT_MS = 20000;
 const MAX_ATTEMPTS = 3;
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
@@ -86,7 +86,6 @@ export const requestLlmLeadIntelligence = async (lead) => {
         signal: controller.signal,
         body: JSON.stringify({
           model,
-          temperature: 0.1,
           response_format: { type: "json_object" },
           messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify(input) }],
         }),

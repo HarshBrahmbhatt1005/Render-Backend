@@ -3,11 +3,16 @@ import dotenv from "dotenv";
 
 import Application from "../models/Application.js";
 
+import { isSalesPersonName } from "../utils/salesPersons.js";
+
 const router = express.Router();
 
 // POST - create application
 router.post("/", async (req, res) => {
   try {
+    if (!isSalesPersonName(req.body.sales)) {
+      return res.status(400).json({ error: "Invalid sales person" });
+    }
     const newApp = new Application(req.body);
     await newApp.save();
     res.status(201).json({ success: true, data: newApp });
@@ -33,6 +38,10 @@ router.patch("/:id", async (req, res) => {
   try {
     const { id } = req.params;
     const updatedData = req.body;
+
+    if (updatedData.sales !== undefined && !isSalesPersonName(updatedData.sales)) {
+      return res.status(400).json({ error: "Invalid sales person" });
+    }
 
     const importantFields = ["consulting", "payout", "expenceAmount", "feesRefundAmount", "remark"];
     const appData = await Application.findById(id);
