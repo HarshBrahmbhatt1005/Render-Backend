@@ -19,10 +19,18 @@ import leadUserRoutes from "./Routes/leadUserRoutes.js";
 import visitRoutes from "./Routes/visitRoutes.js";
 import { getSalesPersonPassword } from "./utils/salesPersonPasswords.js";
 
-dotenv.config();
+// ✅ __dirname support
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({
+  path: path.join(__dirname, ".env"),
+  override: false,
+});
 
 const renderSecretPath = "/etc/secrets/Passwords";
-if (fs.existsSync(renderSecretPath)) {
+const renderSecretFileMounted = fs.existsSync(renderSecretPath);
+if (renderSecretFileMounted) {
   const secretResult = dotenv.config({
     path: renderSecretPath,
     override: false,
@@ -34,16 +42,13 @@ if (fs.existsSync(renderSecretPath)) {
 }
 
 console.log("Salesperson password configuration:", {
+  renderSecretFileMounted,
   HARSH_BRAHMBHATT_PASSWORD: Boolean(process.env.HARSH_BRAHMBHATT_PASSWORD),
   ADITYA_BHAVSAR_PASSWORD: Boolean(process.env.ADITYA_BHAVSAR_PASSWORD),
   DHARMIK_BHAVSAR_PASSWORD: Boolean(process.env.DHARMIK_BHAVSAR_PASSWORD),
 });
 
 const app = express(); // ✅ app initialization must be first
-
-// ✅ __dirname support
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 // ✅ CORS setup
 
