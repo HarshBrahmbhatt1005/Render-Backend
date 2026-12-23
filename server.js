@@ -2,6 +2,7 @@ import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
 import dotenv from 'dotenv';
+import fs from "fs";
 import rateLimit from "express-rate-limit";
 import bcrypt from "bcrypt";
 
@@ -19,6 +20,24 @@ import visitRoutes from "./Routes/visitRoutes.js";
 import { getSalesPersonPassword } from "./utils/salesPersonPasswords.js";
 
 dotenv.config();
+
+const renderSecretPath = "/etc/secrets/Passwords";
+if (fs.existsSync(renderSecretPath)) {
+  const secretResult = dotenv.config({
+    path: renderSecretPath,
+    override: false,
+  });
+
+  if (secretResult.error) {
+    console.error("Render secret file could not be loaded:", secretResult.error.message);
+  }
+}
+
+console.log("Salesperson password configuration:", {
+  HARSH_BRAHMBHATT_PASSWORD: Boolean(process.env.HARSH_BRAHMBHATT_PASSWORD),
+  ADITYA_BHAVSAR_PASSWORD: Boolean(process.env.ADITYA_BHAVSAR_PASSWORD),
+  DHARMIK_BHAVSAR_PASSWORD: Boolean(process.env.DHARMIK_BHAVSAR_PASSWORD),
+});
 
 const app = express(); // ✅ app initialization must be first
 
